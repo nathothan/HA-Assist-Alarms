@@ -9,8 +9,12 @@ Ring behaviour
 5. Poll every _POLL_INTERVAL seconds:
    - If the media player reaches idle/paused (file ended), restart it — this
      gives continuous looping without a looping file.
+   - While the satellite is listening, processing or responding, keep the
+     sound off so speech-to-text can hear; resume when it returns to idle.
    - If stop_event is set (coordinator cancel / stop_all), break.
-   - If the satellite transitions responding → idle (user button press), break.
+   - If the satellite transitions responding → idle (a spoken reply or button
+     press finished), break.
+   - After MAX_RING_SECONDS, break.
 6. On exit: call media_player.media_stop and clean up state listeners.
 
 If ALARM_SOUND_URL is empty the announcer falls back to periodic TTS-only
@@ -41,6 +45,7 @@ from .const import (
     DEFAULT_VOLUME_START,
     ITEM_TYPE_ALARM,
     ITEM_TYPE_REMINDER,
+    MAX_RING_SECONDS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,6 +64,9 @@ _SETTLE_DELAY = 2.0
 
 # How often (seconds) to poll the media player state and the stop/dismiss events.
 _POLL_INTERVAL = 0.5
+
+# Satellite states during which the alarm sound stays off.
+_BUSY_STATES = ("listening", "processing", "responding")
 
 
 # ---------------------------------------------------------------------------
@@ -157,16 +165,35 @@ class Announcer:
 
         saw_responding: bool = False
         _watching: bool = False
+        ducked: bool = False  # sound held off while the satellite is in use
+        timed_out: bool = False
+        deadline = asyncio.get_event_loop().time() + MAX_RING_SECONDS
+
+        def _busy() -> bool:
+            current = hass.states.get(satellite_entity_id)
+            return current is not None and current.state in _BUSY_STATES
+
+        def _finished() -> bool:
+            nonlocal timed_out
+            if asyncio.get_event_loop().time() >= deadline:
+                timed_out = True
+            return timed_out or stop_event.is_set() or dismiss_event.is_set()
 
         @callback
         def _on_state_change(event: Any) -> None:
-            nonlocal saw_responding, _watching
+            nonlocal saw_responding, _watching, ducked
             if not _watching:
                 return
             new_state = event.data.get("new_state")
             if new_state is None:
                 return
             s = new_state.state
+            if s in _BUSY_STATES and use_media and not ducked:
+                ducked = True
+                # Stop only on "listening": later states may be playing a spoken
+                # reply on this same media player, which media_stop would cut off.
+                if s == "listening":
+                    hass.async_create_task(_stop_sound(hass, media_player_id))
             if s == "responding":
                 saw_responding = True
             elif s == "idle" and saw_responding:
@@ -214,8 +241,12 @@ class Announcer:
                 await _set_volume(hass, media_player_id, ring_volume)
 
                 # Start the alarm sound immediately, then keep it looping by
-                # restarting whenever the media player goes idle.
-                await _play_sound(hass, media_player_id, sound_url)
+                # restarting whenever the media player goes idle. If the
+                # satellite is already in use, start once it is idle again.
+                if _busy():
+                    ducked = True
+                else:
+                    await _play_sound(hass, media_player_id, sound_url)
 
                 last_volume_step = asyncio.get_event_loop().time()
 
@@ -225,8 +256,13 @@ class Announcer:
                 _MIN_RESTART_INTERVAL = 3.0  # seconds
                 last_play_time = asyncio.get_event_loop().time()
 
-                while not stop_event.is_set() and not dismiss_event.is_set():
+                while not _finished():
                     await asyncio.sleep(_POLL_INTERVAL)
+
+                    if _finished():
+                        break
+                    if _busy():
+                        continue
 
                     now_mono = asyncio.get_event_loop().time()
 
@@ -242,6 +278,12 @@ class Announcer:
                             media_player_id,
                         )
 
+                    if ducked:
+                        ducked = False
+                        await _play_sound(hass, media_player_id, sound_url)
+                        last_play_time = now_mono
+                        continue
+
                     mp_state = hass.states.get(media_player_id)
                     if mp_state and mp_state.state in ("idle", "paused", "off"):
                         if (now_mono - last_play_time) >= _MIN_RESTART_INTERVAL:
@@ -251,19 +293,24 @@ class Announcer:
                             )
                             await _play_sound(hass, media_player_id, sound_url)
                             last_play_time = now_mono
+                            # The satellite may have woken during the call.
+                            if ducked and _busy():
+                                await _stop_sound(hass, media_player_id)
 
             else:
                 # --- TTS-only fallback loop --------------------------------
                 while True:
                     elapsed = 0.0
                     while elapsed < RING_INTERVAL:
-                        if stop_event.is_set() or dismiss_event.is_set():
+                        if _finished():
                             break
                         await asyncio.sleep(_POLL_INTERVAL)
                         elapsed += _POLL_INTERVAL
 
-                    if stop_event.is_set() or dismiss_event.is_set():
+                    if _finished():
                         break
+                    if _busy():
+                        continue
 
                     _watching = False
                     await _announce(hass, satellite_entity_id, initial_msg)
@@ -281,7 +328,12 @@ class Announcer:
                 if prior_volume is not None:
                     await _set_volume(hass, media_player_id, prior_volume)
 
-            reason = "dismissed" if dismiss_event.is_set() else "stopped"
+            if dismiss_event.is_set():
+                reason = "dismissed"
+            elif timed_out:
+                reason = "timed out"
+            else:
+                reason = "stopped"
             _LOGGER.debug(
                 "ha_alarms: ring loop for %s ended (%s)", satellite_entity_id, reason
             )

@@ -71,38 +71,45 @@ intents:
   HaAlarmsCancelAlarm:
     data:
       - sentences:
+          - "(cancel|delete|remove) [the|my] alarm"
           - "(cancel|delete|remove) [my] {label} alarm"
           - "(cancel|delete|remove) the {label} alarm"
 
   HaAlarmsCancelReminder:
     data:
       - sentences:
+          - "(cancel|delete|remove) [the|my] reminder"
           - "(cancel|delete|remove) [my] {label} reminder"
           - "(cancel|delete|remove) the {label} reminder"
 
   HaAlarmsStopAlarm:
     data:
       - sentences:
-          - "(stop|cancel|dismiss) [the] alarm"
+          - "(stop|dismiss) [the] alarm"
 
   HaAlarmsStopReminder:
     data:
       - sentences:
-          - "(stop|cancel) [the] reminder"
+          - "(stop|dismiss) [the] reminder"
 
   HaAlarmsSnoozeAlarm:
     data:
       - sentences:
-          - "snooze [the alarm]"
+          - "snooze [the] alarm"
           - "snooze [the] alarm for {minutes} minutes"
-          - "snooze for {minutes} minutes"
-          - "give me {minutes} more minutes"
 
   HaAlarmsSnoozeReminder:
     data:
       - sentences:
-          - "snooze [the reminder]"
+          - "snooze [the] reminder"
           - "snooze [the] reminder for {minutes} minutes"
+
+  HaAlarmsSnooze:
+    data:
+      - sentences:
+          - "snooze"
+          - "snooze for {minutes} minutes"
+          - "give me {minutes} more minutes"
 
   HaAlarmsListAlarms:
     data:

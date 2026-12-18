@@ -46,6 +46,9 @@ DEFAULT_VOLUME_START = 0.2
 DEFAULT_VOLUME_END = 1.0
 DEFAULT_VOLUME_RAMP = True
 
+# Longest a single alarm or reminder may ring before it stops on its own.
+MAX_RING_SECONDS = 15 * 60
+
 # Per-device audio configuration.
 # Maps assist_satellite entity ID → dict with sound, volume_start, volume_end,
 # and volume_ramp settings.  coordinator.schedule_item() reads this dict and
@@ -76,8 +79,8 @@ DEVICE_CONFIG: dict[str, dict] = {
     "assist_satellite.kitchen_voice_assistant_assist_satellite": {
         "name": "Kitchen",
         "sound": "/local/alarms/ship_chime.mp3",
-        "volume_start": 0.5,
-        "volume_end": 1.0,
+        "volume_start": 0.1,
+        "volume_end": 0.6,
         "volume_ramp": True,
     },
     "assist_satellite.theater_voice_assist_satellite": {

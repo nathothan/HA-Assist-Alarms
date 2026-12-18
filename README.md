@@ -90,8 +90,8 @@ DEVICE_CONFIG: dict[str, dict] = {
     "assist_satellite.my_kitchen_satellite": {
         "name": "Kitchen",
         "sound": "/local/alarms/ship_chime.mp3",
-        "volume_start": 0.5,
-        "volume_end": 1.0,
+        "volume_start": 0.1,
+        "volume_end": 0.6,
         "volume_ramp": True,
     },
 }
@@ -150,7 +150,11 @@ snooze for 10 minutes
 give me 5 more minutes
 stop the alarm
 dismiss the alarm
+stop the reminder
+dismiss the reminder
 ```
+
+"Stop" and "dismiss" only affect something that is ringing. The alarm sound is paused while the satellite listens and replies, and ringing stops on its own after 15 minutes (`MAX_RING_SECONDS` in `const.py`).
 
 ### Cancelling
 
@@ -158,6 +162,8 @@ dismiss the alarm
 cancel my 7 AM alarm
 cancel my Tuesday alarm
 cancel my call Mom reminder
+cancel the alarm
+cancel the reminder
 cancel all my alarms
 cancel all my reminders
 ```

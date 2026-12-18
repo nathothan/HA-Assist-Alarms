@@ -3,7 +3,7 @@
 Registers six intents with HA:
   HaAlarmsSetAlarm, HaAlarmsSetReminder
   HaAlarmsStopAlarm, HaAlarmsStopReminder
-  HaAlarmsSnoozeAlarm, HaAlarmsSnoozeReminder
+  HaAlarmsSnoozeAlarm, HaAlarmsSnoozeReminder, HaAlarmsSnooze
 
 satellite_id extraction:
   Reads intent_obj.device_id (the device that triggered the assist pipeline),
@@ -50,6 +50,7 @@ INTENT_STOP_ALARM = "HaAlarmsStopAlarm"
 INTENT_STOP_REMINDER = "HaAlarmsStopReminder"
 INTENT_SNOOZE_ALARM = "HaAlarmsSnoozeAlarm"
 INTENT_SNOOZE_REMINDER = "HaAlarmsSnoozeReminder"
+INTENT_SNOOZE = "HaAlarmsSnooze"
 INTENT_CANCEL_ALARM = "HaAlarmsCancelAlarm"
 INTENT_CANCEL_REMINDER = "HaAlarmsCancelReminder"
 INTENT_LIST_ALARMS = "HaAlarmsListAlarms"
@@ -75,6 +76,7 @@ def async_setup_intents(hass: HomeAssistant) -> None:
         StopReminderHandler(),
         SnoozeAlarmHandler(),
         SnoozeReminderHandler(),
+        SnoozeHandler(),
         CancelAlarmHandler(),
         CancelReminderHandler(),
         ListAlarmsHandler(),
@@ -241,60 +243,21 @@ class SetReminderHandler(intent.IntentHandler):
 # ---------------------------------------------------------------------------
 
 class StopAlarmHandler(intent.IntentHandler):
-    """HaAlarmsStopAlarm — stop a ringing alarm, or cancel the next scheduled one."""
+    """HaAlarmsStopAlarm — stop a ringing alarm. Never cancels a scheduled one."""
 
     intent_type = INTENT_STOP_ALARM
 
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
-        hass = intent_obj.hass
-        coordinator = _get_coordinator(hass)
-        response = intent_obj.create_response()
-
-        active = [
-            i for i in coordinator.get_items()
-            if i.get("type") == ITEM_TYPE_ALARM and i.get("status") == "active"
-        ]
-        if active:
-            await coordinator.stop_all_active(item_type=ITEM_TYPE_ALARM)
-            response.async_set_speech("Alarm stopped.")
-        else:
-            satellite_id = _extract_satellite_id(intent_obj)
-            cancelled = await coordinator.cancel_next_scheduled(ITEM_TYPE_ALARM, satellite_id)
-            if cancelled:
-                spoken_time = _format_dt_for_speech(cancelled["scheduled_at"], dt_util.now())
-                label = cancelled.get("label", "Alarm")
-                response.async_set_speech(f"{label} for {spoken_time} cancelled.")
-            else:
-                response.async_set_speech("No alarm found.")
-        return response
+        return await _handle_stop(intent_obj, ITEM_TYPE_ALARM)
 
 
 class StopReminderHandler(intent.IntentHandler):
-    """HaAlarmsStopReminder — stop a ringing reminder, or cancel the next scheduled one."""
+    """HaAlarmsStopReminder — stop a ringing reminder. Never cancels a scheduled one."""
 
     intent_type = INTENT_STOP_REMINDER
 
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
-        hass = intent_obj.hass
-        coordinator = _get_coordinator(hass)
-        response = intent_obj.create_response()
-
-        active = [
-            i for i in coordinator.get_items()
-            if i.get("type") == ITEM_TYPE_REMINDER and i.get("status") == "active"
-        ]
-        if active:
-            await coordinator.stop_all_active(item_type=ITEM_TYPE_REMINDER)
-            response.async_set_speech("Reminder stopped.")
-        else:
-            satellite_id = _extract_satellite_id(intent_obj)
-            cancelled = await coordinator.cancel_next_scheduled(ITEM_TYPE_REMINDER, satellite_id)
-            if cancelled:
-                label = cancelled.get("label", "Reminder")
-                response.async_set_speech(f"Reminder '{label}' cancelled.")
-            else:
-                response.async_set_speech("No reminder found.")
-        return response
+        return await _handle_stop(intent_obj, ITEM_TYPE_REMINDER)
 
 
 # ---------------------------------------------------------------------------
@@ -325,6 +288,15 @@ class SnoozeReminderHandler(intent.IntentHandler):
 
     async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
         return await _handle_snooze(intent_obj, ITEM_TYPE_REMINDER)
+
+
+class SnoozeHandler(intent.IntentHandler):
+    """HaAlarmsSnooze — snooze whatever is ringing, alarm or reminder."""
+
+    intent_type = INTENT_SNOOZE
+
+    async def async_handle(self, intent_obj: intent.Intent) -> intent.IntentResponse:
+        return await _handle_snooze(intent_obj, None)
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +439,28 @@ class CancelAllRemindersHandler(intent.IntentHandler):
         return await _handle_cancel_all(intent_obj, ITEM_TYPE_REMINDER)
 
 
+def _is_ringing(coordinator: AlarmCoordinator, item_type: str) -> bool:
+    return any(
+        i.get("type") == item_type and i.get("status") == "active"
+        for i in coordinator.get_items()
+    )
+
+
+async def _handle_stop(
+    intent_obj: intent.Intent, item_type: str
+) -> intent.IntentResponse:
+    coordinator = _get_coordinator(intent_obj.hass)
+    response = intent_obj.create_response()
+    noun = "alarm" if item_type == ITEM_TYPE_ALARM else "reminder"
+
+    if _is_ringing(coordinator, item_type):
+        await coordinator.stop_all_active(item_type=item_type)
+        response.async_set_speech(f"{noun.capitalize()} stopped.")
+    else:
+        response.async_set_speech(f"No {noun} is ringing.")
+    return response
+
+
 async def _handle_cancel_all(
     intent_obj: intent.Intent, item_type: str
 ) -> intent.IntentResponse:
@@ -499,6 +493,13 @@ async def _handle_cancel(
 
     label_query = _slot(intent_obj, "label")
     satellite_id = _extract_satellite_id(intent_obj)
+
+    # "cancel the alarm" while one is ringing means that one, not the next
+    # scheduled one.
+    if not label_query and _is_ringing(coordinator, item_type):
+        await coordinator.stop_all_active(item_type=item_type)
+        response.async_set_speech(f"{noun.capitalize()} stopped.")
+        return response
 
     cancelled = None
     if label_query:
@@ -538,8 +539,9 @@ async def _handle_cancel(
 
 
 async def _handle_snooze(
-    intent_obj: intent.Intent, item_type: str
+    intent_obj: intent.Intent, item_type: str | None
 ) -> intent.IntentResponse:
+    """Snooze the ringing item of item_type, or of either type when None."""
     hass = intent_obj.hass
     coordinator = _get_coordinator(hass)
     response = intent_obj.create_response()
@@ -558,14 +560,17 @@ async def _handle_snooze(
     # to that satellite; otherwise accept any (handles non-satellite invocations).
     active: list[dict[str, Any]] = [
         item for item in coordinator.get_items()
-        if item.get("type") == item_type
+        if (item_type is None or item.get("type") == item_type)
         and item.get("status") == "active"
         and (satellite_id is None or item.get(ATTR_SATELLITE) == satellite_id)
     ]
 
     if not active:
-        noun = "alarm" if item_type == ITEM_TYPE_ALARM else "reminder"
-        response.async_set_speech(f"There's no {noun} currently ringing.")
+        if item_type is None:
+            response.async_set_speech("Nothing is currently ringing.")
+        else:
+            noun = "alarm" if item_type == ITEM_TYPE_ALARM else "reminder"
+            response.async_set_speech(f"There's no {noun} currently ringing.")
         return response
 
     # Snooze the item that fired most recently (latest scheduled_at).
