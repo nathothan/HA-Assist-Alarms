@@ -4,13 +4,12 @@ Confirmed entity IDs for all voice satellite devices.
 
 ---
 
-## Office ReSpeaker (formatBCE firmware)
+## Office (EchoMuse, Echo Dot 2nd Gen)
 
 | Role | Entity ID | Notes |
 |---|---|---|
-| Assist satellite | `assist_satellite.formatbce_respeaker_lite_assist_satellite` | |
-| Media player (raw ESPHome) | `media_player.office_respeaker_media_player` | **Ring loop uses this** |
-| Media player (Music Assistant) | `media_player.office_respeaker` | Skipped — Music Assistant wrapper |
+| Assist satellite | `assist_satellite.office_voice_assistant_voice_assistant_assist_satellite` | |
+| Media player (ESPHome) | `media_player.office_voice_assistant_voice_assistant` | **Ring loop uses this** |
 
 ---
 

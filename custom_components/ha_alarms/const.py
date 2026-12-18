@@ -69,7 +69,7 @@ MAX_RING_SECONDS = 15 * 60
 # To add a new satellite: add an entry here, then restart HA.
 # Falls back to DEFAULT_* values for any key not specified.
 DEVICE_CONFIG: dict[str, dict] = {
-    "assist_satellite.formatbce_respeaker_lite_assist_satellite": {
+    "assist_satellite.office_voice_assistant_voice_assistant_assist_satellite": {
         "name": "Office",
         "sound": "/local/alarms/ship_chime.mp3",
         "volume_start": 0.2,
