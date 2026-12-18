@@ -73,7 +73,7 @@ DEVICE_CONFIG: dict[str, dict] = {
         "volume_end": 1.0,
         "volume_ramp": True,
     },
-    "assist_satellite.home_assistant_voice_09787e_assist_satellite": {
+    "assist_satellite.kitchen_voice_assistant_assist_satellite": {
         "name": "Kitchen",
         "sound": "/local/alarms/ship_chime.mp3",
         "volume_start": 0.5,
@@ -87,7 +87,7 @@ DEVICE_CONFIG: dict[str, dict] = {
         "volume_end": 1.0,
         "volume_ramp": False,
     },
-    "assist_satellite.waveshare_audio_3_assist_satellite": {
+    "assist_satellite.livingroom_voice_assistant_assist_satellite": {
         "name": "Living Room",
         "sound": "/local/alarms/ship_chime.mp3",
         "volume_start": 0.2,
@@ -101,13 +101,8 @@ DEVICE_CONFIG: dict[str, dict] = {
         "volume_end": 0.6,
         "volume_ramp": True,
     },
-    "assist_satellite.elodie_voice_assist_satellite": {
-        "name": "Elodie's Room",
-        "sound": "http://homeassistant.local:8123/local/alarms/ship_chime.mp3",
-        "volume_start": 0.1,
-        "volume_end": 0.6,
-        "volume_ramp": True,
-    },
+    # A decommissioned room's satellite was removed from this list. It can be
+    # re-added when that room gets a satellite again.
 }
 
 # Dispatcher signal — fired by the coordinator when the item list changes

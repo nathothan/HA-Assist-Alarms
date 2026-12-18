@@ -14,13 +14,12 @@ Confirmed entity IDs for all voice satellite devices.
 
 ---
 
-## Kitchen Voice (HA Voice PE)
+## Kitchen (EchoMuse, Echo Dot 2nd Gen)
 
 | Role | Entity ID | Notes |
 |---|---|---|
-| Assist satellite | `assist_satellite.home_assistant_voice_09787e_assist_satellite` | |
-| Media player (raw) | `media_player.home_assistant_voice_09787e_media_player` | **Ring loop uses this** ✅ confirmed 2026-03-27 |
-| Media player (alt/renamed) | `media_player.kitchen_voice_media_player` | May be same device, different name |
+| Assist satellite | `assist_satellite.kitchen_voice_assistant_assist_satellite` | |
+| Media player (ESPHome) | `media_player.kitchen_voice_assistant` | **Ring loop uses this** |
 
 ---
 
@@ -34,13 +33,12 @@ Confirmed entity IDs for all voice satellite devices.
 
 ---
 
-## Living Room Voice
+## Living Room (EchoMuse, Echo Dot 2nd Gen)
 
 | Role | Entity ID | Notes |
 |---|---|---|
-| Assist satellite | `assist_satellite.waveshare_audio_3_assist_satellite` | |
-| Media player (raw ESPHome) | `media_player.waveshare_audio_3` | **Ring loop uses this** ✅ confirmed 2026-03-27 |
-| Media player (renamed/MA) | `media_player.living_room_voice` | Skipped — Music Assistant or renamed |
+| Assist satellite | `assist_satellite.livingroom_voice_assistant_assist_satellite` | |
+| Media player (ESPHome) | `media_player.livingroom_voice_assistant` | **Ring loop uses this** |
 
 ---
 
@@ -93,13 +91,10 @@ HA Alarms integration card in **Settings → Devices & Services**. Volume settin
 
 ---
 
-## Elodie Voice (ReSpeaker Lite)
+## Decommissioned rooms
 
-| Role | Entity ID | Notes |
-|---|---|---|
-| Assist satellite | `assist_satellite.elodie_voice_assist_satellite` | Confirmed 2026-04-06 |
-| Media player (raw ESPHome) | `media_player.elodie_voice_media_player` | **Ring loop uses this** ✅ confirmed 2026-04-06 |
-| Media player (Music Assistant) | `media_player.elodie_voice` | Skipped — Music Assistant wrapper |
+A decommissioned room's satellite was removed from this map. It can be
+re-added when that room gets a satellite again.
 
 ---
 
